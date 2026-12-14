@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, Component } from 'react';
 import { topics, questions } from './content.js';
+import { frontArtwork } from './artwork.js';
 
 const ProductScene = lazy(() => import('./ProductScene.jsx'));
 const navigation = [['overview','ภาพรวม'],['information','ข้อมูลผลิตภัณฑ์'],['references','แหล่งอ้างอิง'],['faq','คำถามที่พบบ่อย']];
@@ -21,6 +22,7 @@ function Header() {
 }
 
 function PackageMock() {
+  if (frontArtwork) return <div className="package-composition artwork-composition"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="package-shadow"/><div className="artwork-box"><img src={frontArtwork} alt="ภาพอ้างอิงบรรจุภัณฑ์ Beta Oil ด้านหน้า" width="1120" height="800" fetchPriority="high"/><span aria-hidden="true" className="artwork-edge"/></div><div className="stage-label"><span>FRONT ARTWORK / REFERENCE</span><span>REVIEW ONLY</span></div></div>;
   return <div className="package-composition" role="img" aria-label="ภาพจำลองกล่องสีทอง ไม่ใช่ฉลากจริง">
     <div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="package-shadow"/>
     <div className="package-box"><div className="package-side"><span>β</span><span>CONCEPT</span></div><div className="package-front"><span className="package-caption">PACKAGING CONCEPT</span><div className="package-emblem">β</div><div className="package-name">BETA<br/><i>OIL</i></div><div className="package-line"/><span className="package-bottom">DESIGN STUDY<br/>NOT FINAL ARTWORK</span></div><div className="package-top"/></div>
@@ -40,11 +42,11 @@ function ProductStage() {
     <div className="visual-stage">
       {active ? <SceneBoundary><Suspense fallback={<div className="scene-fallback"><PackageMock/><p role="status">กำลังเตรียมมุมมอง 3D…</p></div>}><ProductScene/></Suspense></SceneBoundary> : <PackageMock/>}
     </div>
-    <div className="visual-bottom"><div><span className="small-label">3D PRODUCT VIEW</span><p>โมเดลจำลอง · ไม่ใช่ฉลากจริง</p></div><button className="view-button" onClick={()=>setActive(!active)} aria-pressed={active}>{active ? 'ปิด 3D' : 'เปิดมุมมอง 3D'}<span>{active ? '×' : '↗'}</span></button></div>
+    <div className="visual-bottom"><div><span className="small-label">3D PRODUCT VIEW</span><p>รูปทรงจำลอง · ด้านอื่นรอข้อมูล</p></div><button className="view-button" onClick={()=>setActive(!active)} aria-pressed={active}>{active ? 'ปิด 3D' : 'เปิดมุมมอง 3D'}<span>{active ? '×' : '↗'}</span></button></div>
   </div>;
 }
 
-function Hero() {return <section id="overview" className="hero section-width"><div className="hero-copy"><div className="eyebrow"><span className="short-rule"/> DIGITAL EXPERIENCE / 01</div><h1>ข้อมูลที่ชัดเจน<br/>ทุกมิติ<br/><em>ตรวจสอบได้</em><span className="gold-dot">.</span></h1><p className="hero-description">ต้นแบบการจัดวางข้อมูลผลิตภัณฑ์ Beta Oil ที่ให้ความสำคัญกับการอ่าน การสำรวจบรรจุภัณฑ์ และการตรวจสอบแหล่งที่มาของข้อมูล</p><div className="hero-actions"><a className="primary-button" href="#information">สำรวจโครงสร้างข้อมูล <Arrow/></a><a className="text-link" href="#references">ดูแนวทางอ้างอิง <Arrow diagonal/></a></div><div className="hero-index"><span>01</span> INFORMATION <span>02</span> EXPLORATION <span>03</span> TRANSPARENCY</div></div><ProductStage/></section>;}
+function Hero() {return <section id="overview" className="hero section-width"><div className="hero-copy"><div className="eyebrow"><span className="short-rule"/> DIGITAL EXPERIENCE / 01</div><h1>BETA OIL<br/><em>เบต้าออยล์</em><span className="gold-dot">.</span></h1><p className="hero-description">ต้นแบบหน้าข้อมูลผลิตภัณฑ์เสริมอาหาร Beta Oil สำหรับทบทวนการจัดวางข้อมูล ฉลาก และมุมมองบรรจุภัณฑ์สามมิติ</p><div className="hero-actions"><a className="primary-button" href="#information">สำรวจโครงสร้างข้อมูล <Arrow/></a><a className="text-link" href="#references">ดูแนวทางอ้างอิง <Arrow diagonal/></a></div><div className="hero-index"><span>01</span> INFORMATION <span>02</span> EXPLORATION <span>03</span> TRANSPARENCY</div></div><ProductStage/></section>;}
 
 function Information(){return <section className="section-width information" id="information"><div className="section-heading"><div><p className="eyebrow"><span className="short-rule"/> INFORMATION ARCHITECTURE / 02</p><h2>ข้อมูลสำคัญ<br/><em>อยู่ในที่ที่ค้นหาได้</em></h2></div><p>จัดเนื้อหาเป็นหมวดหมู่ เพื่อให้ผู้ใช้อ่านข้อมูลพื้นฐานก่อน และเปิดรายละเอียดเพิ่มเติมเมื่อจำเป็น ข้อมูลในต้นแบบเป็นเพียงโครงสร้างรอการตรวจสอบ</p></div><div className="topic-list">{topics.map(topic=><article className="topic" key={topic.number}><div className="topic-number">{topic.number}</div><div className="topic-title"><span className="small-label">{topic.label}</span><h3>{topic.title}</h3></div><div className="topic-content"><p>{topic.description}</p><details><summary>ดูหัวข้อข้อมูล <span aria-hidden="true">+</span></summary><ul>{topic.fields.map(f=><li key={f}>{f}</li>)}</ul></details></div></article>)}</div></section>;}
 
@@ -52,4 +54,4 @@ function References(){return <section className="reference-band" id="references"
 
 function Faq(){return <section className="section-width faq" id="faq"><div><p className="eyebrow"><span className="short-rule"/> QUESTIONS / 04</p><h2>คำถาม<br/><em>ที่พบบ่อย</em></h2><p className="faq-intro">เกี่ยวกับขอบเขตและการใช้งานต้นแบบ</p></div><div className="faq-list">{questions.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div></section>;}
 
-export default function App(){return <><a className="skip" href="#main">ข้ามไปเนื้อหาหลัก</a><div className="review-banner">DESIGN CONCEPT <span>—</span> ต้นแบบสำหรับทบทวนภายใน ไม่ใช่เว็บไซต์ทางการ</div><Header/><main id="main"><Hero/><div className="section-width divider"><span>DESIGN WITH CLARITY</span><span>01 — 04</span></div><Information/><References/><Faq/></main><footer className="footer"><div className="section-width footer-inner"><Logo/><p>ต้นแบบเท่านั้น · ข้อมูลผลิตภัณฑ์และงานศิลป์ต้องผ่านการตรวจสอบก่อนเผยแพร่</p><a href="#overview">กลับด้านบน ↑</a></div></footer></>;}
+export default function App(){return <><a className="skip" href="#main">ข้ามไปเนื้อหาหลัก</a><div className="review-banner">DESIGN CONCEPT <span>—</span> ต้นแบบสำหรับทบทวนโดยทีม Relife Solutions Co., Ltd. · ไม่ใช่เว็บไซต์ทางการ</div><Header/><main id="main"><Hero/><div className="section-width divider"><span>DESIGN WITH CLARITY</span><span>01 — 04</span></div><Information/><References/><Faq/></main><footer className="footer"><div className="section-width footer-inner"><Logo/><p>โครงการต้นแบบสำหรับทีม Relife Solutions Co., Ltd. · ไม่ใช่การระบุผู้ผลิตหรือเจ้าของแบรนด์ · ข้อมูลรอตรวจสอบ</p><a href="#overview">กลับด้านบน ↑</a></div></footer></>;}

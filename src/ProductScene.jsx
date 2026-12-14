@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { frontArtwork } from './artwork.js';
 
 function faceTexture(kind) {
   const canvas=document.createElement('canvas');
-  canvas.width=kind==='front'||kind==='back'?768:384; canvas.height=1024;
+  canvas.width=kind==='front'||kind==='back'?1024:512; canvas.height=1024;
   const ctx=canvas.getContext('2d');
   const w=canvas.width,h=canvas.height;
   const g=ctx.createLinearGradient(0,0,w,h);
@@ -26,7 +27,7 @@ function faceTexture(kind) {
     ctx.fillStyle='rgba(255,250,232,.65)';ctx.fillRect(72,265,w-144,555);
     ctx.fillStyle='#51442f';ctx.font='24px sans-serif';ctx.fillText('PRODUCT INFORMATION',w/2,327);
     for(let i=0;i<8;i++){ctx.fillStyle='rgba(81,68,47,.25)';ctx.fillRect(115,385+i*43,w-230,2);}
-    ctx.fillStyle='#51442f';ctx.font='22px sans-serif';ctx.fillText('NO VERIFIED LABEL DATA',w/2,774);
+    ctx.fillStyle='#51442f';ctx.font='22px sans-serif';ctx.fillText('NO VERIFIED LABEL DATA',w/2,700);
   }else{
     ctx.font='italic 90px Georgia';ctx.fillText('β',w/2,300);
     ctx.font='22px sans-serif';ctx.fillText('CONCEPT',w/2,540);
@@ -63,7 +64,19 @@ export default function ProductScene(){
       const fill=new THREE.DirectionalLight(0xf9f0dd,1.4);fill.position.set(-4,1,-3);scene.add(fill);
       textures=['side','side','top','top','front','back'].map(faceTexture);
       materials=textures.map(map=>new THREE.MeshStandardMaterial({map,roughness:.48,metalness:.12}));
-      geometry=new THREE.BoxGeometry(2.05,2.8,.67);
+      geometry=new THREE.BoxGeometry(3.0,3.0 / 1.4,.52);
+      if(frontArtwork){
+        const loader=new THREE.TextureLoader();
+        loader.load(frontArtwork, texture=>{
+          if(disposed){texture.dispose();return;}
+          texture.colorSpace=THREE.SRGBColorSpace;
+          texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+          textures.push(texture);
+          materials[4].map=texture;
+          materials[4].needsUpdate=true;
+          render();
+        },undefined,()=>{/* Keep schematic material if artwork fails. */});
+      }
       scene.add(new THREE.Mesh(geometry,materials));
       controls=new OrbitControls(camera,renderer.domElement);
       controls.enablePan=false;controls.enableDamping=false;controls.enableZoom=true;
@@ -87,5 +100,5 @@ export default function ProductScene(){
   },[]);
   function act(action,label){api.current?.[action]?.();setAngle(label);}
   if(failed)return <div className="webgl-failed" role="status"><span className="fallback-symbol">β</span><p>อุปกรณ์นี้ไม่สามารถแสดงโมเดล 3D ได้</p><small>ปิดมุมมองเพื่อกลับไปดูภาพจำลอง และอ่านข้อมูลได้ตามปกติ</small></div>;
-  return <div className="scene"><div className="scene-canvas" ref={mount}/><div className="scene-hint">ลากเพื่อหมุน · ใช้ปุ่มเพื่อเปลี่ยนมุม</div><div className="scene-controls" aria-label="ควบคุมมุมมองสามมิติ"><button aria-label="หมุนซ้าย" onClick={()=>{api.current?.turn(-Math.PI/6);setAngle('หมุนซ้าย');}}>←</button><button onClick={()=>act('front','ด้านหน้า')}>หน้า</button><button onClick={()=>act('back','ด้านหลัง')}>หลัง</button><button aria-label="หมุนขวา" onClick={()=>{api.current?.turn(Math.PI/6);setAngle('หมุนขวา');}}>→</button><button onClick={()=>act('reset','มุมเริ่มต้น')}>รีเซ็ต</button></div><span className="sr-only" role="status">{angle}</span></div>;
+  return <div className="scene"><div className="scene-canvas" ref={mount}/><div className="scene-hint">ลากเพื่อหมุน · ด้านหลังและด้านข้างเป็นภาพจำลอง</div><div className="scene-controls" aria-label="ควบคุมมุมมองสามมิติ"><button aria-label="หมุนซ้าย" onClick={()=>{api.current?.turn(-Math.PI/6);setAngle('หมุนซ้าย');}}>←</button><button onClick={()=>act('front','ด้านหน้า')}>หน้า</button><button onClick={()=>act('back','ด้านหลัง')}>หลัง</button><button aria-label="หมุนขวา" onClick={()=>{api.current?.turn(Math.PI/6);setAngle('หมุนขวา');}}>→</button><button onClick={()=>act('reset','มุมเริ่มต้น')}>รีเซ็ต</button></div><span className="sr-only" role="status">{angle}</span></div>;
 }

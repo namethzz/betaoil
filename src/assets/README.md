@@ -1,0 +1,2 @@
+# Artwork for design review
+Place the team-approved front face at `beta-oil-front.webp` in this directory. The static view and 3D front material will then use it automatically. Other faces and carton depth remain schematic until artwork and dimensions are provided. Do not upload internal/confidential materials to this public repo.

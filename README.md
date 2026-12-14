@@ -31,3 +31,6 @@ npm run preview
 
 ## Before production
 Replace the procedural carton with a company-approved GLB or verified photo/label artwork; verify dimensions and all information. Review all content and regulatory requirements. Benchmark mobile and desktop on real devices, check WCAG accessibility and browser compatibility. Remove noindex only after authorization. No live deployment, verified accessibility rating or performance score is implied by this prototype.
+
+## Artwork & project context
+Prototype for the Relife Solutions Co., Ltd. project team; no assertion that Relife is the manufacturer or brand owner. Use the supplied front-face reference after permission is confirmed: upload `beta-oil-front.webp` into `src/assets/`. The static preview and Three.js front texture then use it automatically. The remaining faces and depth are schematic. Do not use promotional images, prices or endorsements as verified product information. The site stays labeled as a review prototype.
