@@ -349,7 +349,7 @@ export function createBloodFlat(canvas, opt) {
             c.restore();
         }
         c.globalAlpha = 1;
-        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH);
+        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH, canvas);
         focus();
     }
     function focus() {

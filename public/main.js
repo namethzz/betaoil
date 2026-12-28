@@ -6,18 +6,30 @@ const paintOil=createLiquid($('#liquid'),still);
 const flat=createBloodFlat($('canvas'),{mobile:innerWidth<760,strong:true,still,wallReview:true,paintOil});
 let scene=flat;
 const extent=()=>document.documentElement.scrollHeight-innerHeight;
-let pos=-1,raf=0,lastTime=0;
+let velocity=0,pos=-1,raf=0,lastTime=0;
 function update(now){
  const goal=Math.min(1,Math.max(0,scrollY/Math.max(1,extent())));
- const k=1-Math.exp(-Math.min(70,now-lastTime)/90);lastTime=now;
- pos=still||pos<0||Math.abs(goal-pos)<.0002?goal:pos+(goal-pos)*k;
+ // Exact critically damped spring. Preserve velocity across wheel ticks.
+ const dt=Math.max(0,Math.min(.064,(now-lastTime)/1000));
+ lastTime=now;
+ const omega=14, decay=Math.exp(-omega*dt);
+ const delta=pos-goal, impulse=velocity+omega*delta;
+ if(still || pos<0 || (Math.abs(delta)<.0002 && Math.abs(velocity)<.002)){
+   pos=goal;
+   velocity=0;
+ }else{
+   pos=goal+(delta+impulse*dt)*decay;
+   velocity=(velocity-omega*impulse*dt)*decay;
+ }
  const {clear}=reviewFrame(pos);
  const hint=pos>.985?'↑ เลื่อนขึ้นเพื่อย้อนดู':'↓ เลื่อนลงเพื่อดูน้ำมันมะกอกไหลผ่าน';
  if($('#hint').textContent!==hint) $('#hint').textContent=hint;
  scene.story({share:1,ring:false,clear,clearH:.2});
- raf=pos===goal?0:requestAnimationFrame(update);
+ raf=pos===goal && !velocity?0:requestAnimationFrame(update);
 }
-function kick(){if(!raf)raf=requestAnimationFrame(update)}
+function kick(){
+ if(!raf){lastTime=performance.now();raf=requestAnimationFrame(update)}
+}
 update(performance.now());scene.setMode('ldl');scene.start();
 addEventListener('scroll',kick,{passive:true});addEventListener('resize',kick);
 

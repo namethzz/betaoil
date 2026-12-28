@@ -742,8 +742,8 @@ export function createBloodScene(canvas, opt) {
             'ldl',
             'hdl'
         ].forEach((g)=>place(g, still ? 0 : dt));
-        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH);
         renderer.render(scene, camera);
+        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH, canvas);
         focus();
     }
     const FIT = 'bo-blood-fit', basePR = renderer.getPixelRatio();
