@@ -1,0 +1,18 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Beta Oil • ภาพจำลองการไหล</title>
+<style>
+*{box-sizing:border-box}body{background:#100406;color:#fff3dd;margin:0;font:16px/1.5 "Noto Sans Thai",sans-serif}main{height:440svh}section{position:sticky;top:0;height:100svh;overflow:hidden;text-align:center;background:#100406}
+figure,canvas{position:absolute;width:100%;inset:0;margin:auto;height:100%}figure{background:center/cover url(/images/design/flow/vessel.webp);mask-image:linear-gradient(transparent,#000 30% 70%,transparent)}
+header,footer{position:absolute;width:100%;padding:0 14px}header{top:5%}footer{bottom:4%}strong{font:600 12px Arial;letter-spacing:3px;color:#efc682}h1{font-size:clamp(31px,5vw,60px);margin:1vh 0 0;line-height:1.25}p{margin:4px 0;font-size:clamp(17px,2vw,24px)}nav{display:flex;gap:10px;max-width:620px;margin:0 auto 3vh}button{color:#dbbbaa;flex:1;border:0;background:none;font:inherit;padding:10px 0;cursor:pointer}button:before{display:block;content:"";height:3px;background:linear-gradient(to right,#ffda86 var(--p),#ffffff33 var(--p));margin-bottom:9px}button[aria-current=true]{color:#ffdf98;font-weight:bold}small{display:block;color:#d6c2bc;margin:6px auto 0;font-size:13px}#hint{font-size:15px;color:#ffdf98}
+@media(max-aspect-ratio:1){figure{height:min(66%,150vw)}header{top:10%}footer{bottom:7%}button{font-size:14px}}
+@media(max-height:540px){header{top:2%}h1{font-size:23px;margin:0}footer{bottom:1%}nav{margin-bottom:0}strong,#hint{display:none}button{padding:3px}small{margin:0}}
+canvas{transition:opacity .45s}#gl{opacity:0}.ready #gl{opacity:1}.ready canvas:first-child{opacity:0}</style>
+<main><section>
+<figure><canvas aria-label="ภาพสมมติของคราบที่ผนังหลอดเลือดและหยดน้ำมัน"></canvas><canvas id="gl" aria-hidden="true"></canvas></figure>
+<header><strong>BETA OIL　 /　 MOTION STUDY</strong><h1>น้ำมันคาโนล่า</h1><p></p></header>
+<footer><nav></nav><div id="hint"></div><small>ภาพสมมติและข้อความร่างสำหรับตรวจงาน<br>ไม่ได้แสดงกลไกจริงหรือยืนยันผลการรักษา</small></footer>
+</section></main>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js","three/":"https://cdn.jsdelivr.net/npm/three@0.183.2/"}}
+</script>
+<script type="module" src="/main.js"></script></html>
