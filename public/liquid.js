@@ -8,7 +8,7 @@ const lobe = x => 1/(1+x*x);
 // also drive the displacement of the cells visible through the liquid.
 export function createLiquid(canvas, still) {
     const ctx = canvas.getContext('2d');
-    let pixels, field, offsets, lens, snapshot, empty=true, previous, last, drift=0;
+    let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0;
     let quality=1, slow=0;
     return function paint(ms, front, scale, sites, halfHeight, source) {
         const dt = min(.06,max(0,(ms-(last??ms))/1000));
@@ -33,7 +33,9 @@ export function createLiquid(canvas, still) {
             canvas.height=h;
             pixels=ctx.createImageData(w,h);
             field=new Float32Array(w*h);
+            coverage=new Uint8ClampedArray(w*h);
             offsets=new Float32Array(w);
+            roughness=new Float32Array(w);
             if(source){
                 lens=document.createElement('canvas');
                 snapshot=document.createElement('canvas');
@@ -62,35 +64,40 @@ export function createLiquid(canvas, still) {
             if(x<=tail||x>=front) continue;
             const a=travel-phase, b=1.73*travel-1.24*phase;
             const roll=sin(a+.64*sin(b)), eddy=sin(2.3*b+roll);
-            const center=(top+bottom)*.5+gap*(.097*roll+.044*eddy);
-            const width=gap*(.79+.068*sin(b+.8)+.032*eddy-.55*strain);
+            // One continuous rear surface. The thinner end drifts sideways
+            // and rounds off before the wider body follows it through the gap.
+            const rear=clamp((x-tail)/(.32+.52*strain));
+            const wake=1-ease(rear);
+            const tip=clamp(rear/.15);
+            const taper=(.24+.76*ease(rear))*sqrt(tip*(2-tip));
+            const sway=.23*sin(phase*.71+rear*3.7)+.09*roll;
+            const curl=.18*sin(b-.7)+.11*eddy;
             const lead=(front-x)/min(.145,max(.04,gap*aspect/w*1.12));
-            const rear=(x-tail)/.34;
             const nose=max(0,1-lead);
-            const peel=max(0,1-rear);
-            const curl=.23*sin(b-.7)+.14*eddy;
+            const center=(top+bottom)*.5+gap*(.083*roll+.035*eddy+wake*sway-curl*nose*nose);
+            const width=gap*(.78+.056*sin(b+.8)+.026*eddy-.55*strain);
+            const extent=min(width*taper*sqrt(1-nose*nose),center-top-.5,bottom-center-.5);
+            if(extent<=0) continue;
             const twist=.21*sin(a+1)+.09*sin(3*b);
             const amplitude=.86+.10*roll+.043*sin(4*b);
             offsets[i]=gap*(.12*roll+.055*eddy);
-            for(let j=max(1,Math.floor(top));j<min(h-1,bottom);j++){
-                const y=(j+.5-center)/width;
-                const r=y+curl*nose*nose;
-                // Round front with an off-axis lip. The rear drains first
-                // along the fast central streamline, leaving two wet edges.
-                const cap=1-r*r-nose*nose;
-                if(cap<=0) continue;
-                const slit=y-twist;
-                const back=1.26*peel*peel+.12*peel*y;
-                const film=abs(slit)-back;
-                const channel=film*2.6+1.5*max(0,1-4*peel);
-                const blend=max(0,.38-abs(cap-channel));
-                const depth=min(min(cap,channel)-blend*blend/.38*.25,
-                    rear*5-.26-.22*y-.36*y*y);
-                if(depth<=0) continue;
+            // Fractional coverage keeps the outline smooth even when the
+            // shading buffer is scaled down on a slower phone.
+            roughness[i]=min(1,.24+extent*.011);
+            const feather=1.12/quality;
+            const low=max(1,Math.floor(center-extent-feather));
+            const high=min(h-1,Math.ceil(center+extent+feather));
+            for(let j=low;j<high;j++){
+                const dy=j+.5-center;
+                const edge=extent-abs(dy);
+                if(edge<=-feather) continue;
+                coverage[j*w+i]=255*ease(clamp(.5+.5*edge/feather));
+                const y=dy/max(extent,1);
+                const depth=max(.0001,1-y*y);
                 const q=y+twist*(1-y*y);
                 const fold=lobe((q-.24*roll)*3.8);
                 const ripple=lobe((y+.48+.18*eddy)*6);
-                field[j*w+i]=gap*sqrt(depth)*(amplitude+.15*fold-.065*ripple+.08*q*eddy);
+                field[j*w+i]=extent*sqrt(depth)*(amplitude+.15*fold-.065*ripple+.08*q*eddy);
             }
         }
         for(let j=1;j<h-1;j++){
@@ -103,16 +110,18 @@ export function createLiquid(canvas, still) {
                 const nx=dx*nz, ny=dy*nz;
                 const rx=2*nx*nz, ry=2*ny*nz;
                 const rim=(1-nz)**3;
-                const key=lobe((ry+.71+.2*rx)*15)*lobe((rx+.28)*2.8);
-                const fill=lobe((ry-.62+.29*rx)*10)*lobe((rx-.35)*2);
+                const focus=roughness[i];
+                const key=lobe((ry+.71+.2*rx)*12*focus)*lobe((rx+.28)*2.8);
+                const fill=lobe((ry-.62+.29*rx)*9*focus)*lobe((rx-.35)*2);
                 const glint=lobe((rx-.54)*9)*lobe((ry+.42)*8);
-                const light=key*1.14+fill*.59+glint+rim*.38;
+                const surface=clamp(z*.32);
+                const light=(key*1.08+fill*.59+glint)*surface*(.42+.58*focus)+rim*.38;
                 const amber=clamp(.26+.49*nz+.21*ry-.18*nx+.19*lobe((ry+rx)*3));
                 const k=p*4;
                 data[k]=182+104*amber+125*light;
                 data[k+1]=68+166*amber+146*light;
                 data[k+2]=4+11*amber+230*light*light;
-                data[k+3]=255*clamp(z*.42)*clamp(.23+.52*amber+.65*light+.32*rim);
+                data[k+3]=coverage[p]*clamp(.23+.52*amber+.65*light+.32*rim);
             }
         }
         ctx.putImageData(pixels,0,0);
