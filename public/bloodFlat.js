@@ -1,4 +1,4 @@
-import { wake, wakeX, remaining, bloodProfile, plaqueSites, plaqueSpots, lumen, flowSpeed, bulge, stepPlaque, ease, plaqueBeads, plaqueY, capY, inflame } from './bloodPlaque.js';
+import { remaining, bloodProfile, plaqueSites, plaqueSpots, lumen, flowSpeed, bulge, stepPlaque, ease, plaqueBeads, plaqueY, capY, inflame } from './bloodPlaque.js';
 const ATLAS = '/images/design/flow/particles.webp';
 const CELL = 128, FILL = 0.69;
 const FR = {
@@ -132,81 +132,6 @@ export function createBloodFlat(canvas, opt) {
         if (still) draw(0);
     };
     let boost = 0, last = 0, t = 0, running = false, raf = 0;
-    const nO = mobile ? 30 : 64;
-    const oilPs = Array.from({
-        length: nO
-    }, (_, i)=>({
-            x: rnd(-1, 1),
-            off: (Math.random() + Math.random() + Math.random() - 1.5) / 1.5,
-            z: rnd(-3, 3.2),
-            s: i % 6 === 0 ? rnd(0.7, 1) : rnd(0.2, 0.5),
-            v: rnd(0.9, 1.1),
-            ph: rnd(0, 6.3),
-            k: 0
-        }));
-    if (opt.wallReview) wake.forEach(({ s, off }, i)=>Object.assign(oilPs[i], {
-            s,
-            off,
-            z: 0,
-            ph: i
-        }));
-    const drop = (()=>{
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = 64;
-        const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 22, 1, 32, 32, 31);
-        const [c0, c1, c2] = opt.agent === 'drug' ? [
-            '70,140,255',
-            '200,235,255',
-            '120,180,255'
-        ] : [
-            '255,200,60',
-            '255,225,110',
-            '255,190,40'
-        ];
-        gr.addColorStop(0, `rgba(${c0},.16)`);
-        gr.addColorStop(0.62, `rgba(${c0},.3)`);
-        gr.addColorStop(0.86, `rgba(${c1},.85)`);
-        gr.addColorStop(0.97, `rgba(${c2},.7)`);
-        gr.addColorStop(1, `rgba(${c2},0)`);
-        g.fillStyle = gr;
-        g.beginPath();
-        g.arc(32, 32, 31, 0, 6.283);
-        g.fill();
-        const hl = g.createRadialGradient(22, 19, 0, 22, 19, 9);
-        hl.addColorStop(0, 'rgba(255,255,255,.95)');
-        hl.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = hl;
-        g.beginPath();
-        g.arc(22, 19, 9, 0, 6.283);
-        g.fill();
-        return cv;
-    })();
-    function drawOil(dt, front) {
-        for(let i = 0; i < oilPs.length; i++){
-            const p = oilPs[i];
-            if (p.z >= 0 !== front) continue;
-            if (!front) {
-                p.x += p.v * 0.17 * (1 + boost * 2.2) * dt * 4 / span();
-                if (p.x > 1) p.x -= 2;
-            }
-            const lead = opt.wallReview && i < wake.length;
-            if (lead) p.x = wakeX(i, clearX, VW, R, t) / span();
-            const yc = 0.3 * Math.sin(p.x * 2.3 - t * 0.45) + 0.1 * Math.sin(p.x * 5.2 + t * 0.6);
-            let yn = Math.max(-0.95, Math.min(0.95, yc + p.off * 0.45 + Math.sin(t * 1.2 + p.ph) * 0.05));
-            if (opt.wallReview) {
-                const lane = lumen(p.x, pqE, sites());
-                yn = (lane.lo + lane.hi) / 2 + yn * (lane.hi - lane.lo) * 0.26;
-            }
-            const f = CAMZ / (CAMZ - p.z), x = W / 2 + p.x * span() * ppw * f, y = H / 2 - yn * (half - R * p.s * 0.5) * ppw * f;
-            const vis = clearX <= 0 ? 0 : Math.max(0, Math.min(1, (clearX - x / W) / 0.06));
-            p.k = lead ? 1 : opt.wallReview ? ease(vis) : still ? vis : p.k + (vis - p.k) * Math.min(1, dt * 5);
-            const r = R * p.s * p.k * ppw * f;
-            if (r < 0.5) continue;
-            c.globalAlpha = Math.min(1, Math.max(0.4, (p.z + 9) / 11));
-            c.drawImage(drop, x - r * 1.15, y - r * 0.9, r * 2.3, r * 1.8);
-        }
-        c.globalAlpha = 1;
-    }
     const span = ()=>VW / 2 + 2;
     let pq = 0, pqE = 0;
     let siteVal = plaqueSites(false), wide = false;
@@ -371,11 +296,6 @@ export function createBloodFlat(canvas, opt) {
         pqE = ease(pq);
         share += (shareT - share) * (still ? 1 : Math.min(1, dt * 0.7));
         drawPlaque();
-        for (const p of oilPs)if (p.z >= 0) {
-            p.x += p.v * 0.17 * (1 + boost * 2.2) * dt * 4 / span();
-            if (p.x > 1) p.x -= 2;
-        }
-        drawOil(dt, false);
         ps.sort((a, b)=>a.z - b.z);
         const ready = img.complete && img.naturalWidth > 0;
         for (const p of ps){
@@ -429,7 +349,7 @@ export function createBloodFlat(canvas, opt) {
             c.restore();
         }
         c.globalAlpha = 1;
-        drawOil(dt, true);
+        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH);
         focus();
     }
     function focus() {

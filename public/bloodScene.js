@@ -1,6 +1,6 @@
-import { WebGLRenderer, Scene, PerspectiveCamera, LatheGeometry, Vector2, Vector3, InstancedMesh, MeshPhysicalMaterial, ShaderMaterial, Object3D, Color, HemisphereLight, DirectionalLight, PointLight, TorusGeometry, SphereGeometry, PMREMGenerator, Fog, Mesh, DoubleSide, MeshBasicMaterial, CustomBlending, AddEquation, OneFactor, ZeroFactor, BufferGeometry, BufferAttribute, MeshStandardMaterial, ACESFilmicToneMapping, SRGBColorSpace, MathUtils } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, LatheGeometry, Vector2, Vector3, InstancedMesh, MeshPhysicalMaterial, Object3D, Color, HemisphereLight, DirectionalLight, PointLight, TorusGeometry, SphereGeometry, PMREMGenerator, Fog, Mesh, DoubleSide, MeshBasicMaterial, CustomBlending, AddEquation, OneFactor, ZeroFactor, BufferGeometry, BufferAttribute, MeshStandardMaterial, ACESFilmicToneMapping, SRGBColorSpace, MathUtils } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { wake, wakeX, remaining, bloodProfile, plaqueSites, plaqueSpots, lumen, flowSpeed, bulge, stepPlaque, ease, plaqueBeads, plaqueY, capY, inflame } from './bloodPlaque.js';
+import { remaining, bloodProfile, plaqueSites, plaqueSpots, lumen, flowSpeed, bulge, stepPlaque, ease, plaqueBeads, plaqueY, capY, inflame } from './bloodPlaque.js';
 const dprCap = max => Math.min(devicePixelRatio || 1, max);
 function rbcGeometry(seg) {
     const pts = [];
@@ -328,65 +328,6 @@ export function createBloodScene(canvas, opt) {
         }
     };
     ldlBand.visible = false;
-    const nO = mobile ? lite ? 30 : 44 : 84;
-    const oilMat = new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: opt.agent === 'drug' ? {
-            uA: {
-                value: new Color(0.25, 0.55, 1)
-            },
-            uB: {
-                value: new Color(0.78, 0.93, 1)
-            },
-            uC: {
-                value: new Color(0.88, 0.96, 1)
-            }
-        } : {
-            uA: {
-                value: new Color(1, 0.74, 0.12)
-            },
-            uB: {
-                value: new Color(1, 0.93, 0.45)
-            },
-            uC: {
-                value: new Color(1, 0.95, 0.6)
-            }
-        },
-        vertexShader: `varying vec3 vN; varying vec3 vV;
-      void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.);
-        vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform vec3 uA, uB, uC; varying vec3 vN; varying vec3 vV;
-      void main(){ vec3 n = normalize(vN), v = normalize(vV);
-        float f = 1. - max(dot(n, v), 0.), rim = pow(f, 2.2);
-        float sp = pow(max(dot(n, normalize(vec3(-.35, .55, .75) + v)), 0.), 70.) * 1.6;
-        float ca = pow(max(dot(n, normalize(vec3(.35, -.55, .75))), 0.), 5.) * (1. - rim);
-        vec3 col = mix(uA, uB, rim);
-        col = mix(col, uC, ca * .6); col = mix(col, vec3(1.), min(sp, 1.));
-        float a = .16 + .7 * rim + ca * .45 + sp;
-        gl_FragColor = vec4(col, min(a, .95)); }`
-    });
-    const oil = new InstancedMesh(new SphereGeometry(1, mobile ? 18 : 28, mobile ? 12 : 20), oilMat, nO);
-    oil.frustumCulled = false;
-    scene.add(oil);
-    oil.renderOrder = 1;
-    const oilPs = Array.from({
-        length: nO
-    }, (_, i)=>({
-            x: rnd(-1, 1),
-            off: (Math.random() + Math.random() + Math.random() - 1.5) / 1.5,
-            z: rnd(-3, 3.2),
-            s: i % 6 === 0 ? rnd(0.7, 1) : rnd(0.2, 0.5),
-            v: rnd(0.9, 1.1),
-            ph: rnd(0, 6.3),
-            k: 0
-        }));
-    if (opt.wallReview) wake.forEach(({ s, off }, i)=>Object.assign(oilPs[i], {
-            s,
-            off,
-            z: 0,
-            ph: i
-        }));
     for (const g of Object.values(groups))g.ps.forEach((p)=>p.x = rnd(-1, 1));
     const size = ()=>{
         const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -740,36 +681,6 @@ export function createBloodScene(canvas, opt) {
         G.mesh.instanceMatrix.needsUpdate = true;
         if ('band' in G && G.band) G.band.instanceMatrix.needsUpdate = true;
     }
-    function placeOil(dt) {
-        const sp = span();
-        for(let i = 0; i < oilPs.length; i++){
-            const p = oilPs[i];
-            p.x += p.v * 0.17 * (1 + boost * 2.2) * dt * 4 / sp;
-            if (p.x > 1) p.x -= 2;
-            const lead = opt.wallReview && i < wake.length;
-            if (lead) p.x = wakeX(i, clearX, VW, R, t) / span();
-            const yc = 0.3 * Math.sin(p.x * 2.3 - t * 0.45) + 0.1 * Math.sin(p.x * 5.2 + t * 0.6);
-            let yn = MathUtils.clamp(yc + p.off * 0.45 + Math.sin(t * 1.2 + p.ph) * 0.05, -0.95, 0.95);
-            if (opt.wallReview) {
-                const lane = lumen(p.x, pqE, sites());
-                yn = (lane.lo + lane.hi) / 2 + yn * (lane.hi - lane.lo) * 0.26;
-            }
-            const x = p.x * sp, y = yn * (half - R * p.s * 0.5);
-            let vis = 0;
-            if (clearX > 0) {
-                cv.set(x, y, p.z).project(camera);
-                vis = MathUtils.clamp((clearX - (cv.x + 1) / 2) / 0.06, 0, 1);
-            }
-            p.k = lead ? 1 : opt.wallReview ? ease(vis) : still ? vis : p.k + (vis - p.k) * Math.min(1, dt * 5);
-            const s = R * p.s * p.k * (1 + 0.05 * Math.sin(t * 2 + p.ph));
-            o.position.set(x, y, p.z);
-            o.rotation.set(0, 0, Math.cos(p.x * 2.3 - t * 0.45) * 0.25);
-            o.scale.set(s * 1.15, s * 0.9, s);
-            o.updateMatrix();
-            oil.setMatrixAt(i, o.matrix);
-        }
-        oil.instanceMatrix.needsUpdate = true;
-    }
     function tint(dt) {
         for (const k of Object.keys(level)){
             level[k] += (target[k] - level[k]) * Math.min(1, dt * 5);
@@ -831,7 +742,7 @@ export function createBloodScene(canvas, opt) {
             'ldl',
             'hdl'
         ].forEach((g)=>place(g, still ? 0 : dt));
-        placeOil(still ? 0 : dt);
+        if (opt.wallReview && story) opt.paintOil?.(ms || performance.now(), clearX, span()/VW, sites(), half/VH);
         renderer.render(scene, camera);
         focus();
     }

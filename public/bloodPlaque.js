@@ -141,28 +141,3 @@ export function inflame(x, side, sites) {
     const d = (x - s.x) / s.w;
     return remaining(x, s) * Math.min(1, 0.22 + 0.78 * Math.exp(-((Math.abs(d) - 0.55) ** 2) / 0.9));
 }
-export const wake = [
-    {
-        s: 1.06,
-        off: 0,
-        gap: 0
-    },
-    {
-        s: 0.52,
-        off: -0.42,
-        gap: 1.94
-    },
-    {
-        s: 0.35,
-        off: 0.51,
-        gap: 2.33
-    },
-    {
-        s: 0.24,
-        off: -0.08,
-        gap: 3.1
-    }
-];
-export function wakeX(i, front, width, radius, time) {
-    return (front - 0.5) * width - radius * wake[i].gap * (1 + 0.06 * Math.sin(time * 1.4 + i));
-}

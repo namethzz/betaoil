@@ -6,11 +6,11 @@ figure,canvas{position:absolute;width:100%;inset:0;margin:auto;height:100%}figur
 header,footer{position:absolute;width:100%;padding:0 14px}header{top:5%}footer{bottom:4%}strong{font:600 12px Arial;letter-spacing:3px;color:#efc682}h1{font-size:clamp(31px,5vw,60px);margin:1vh 0 0;line-height:1.25}p{margin:4px 0;font-size:clamp(17px,2vw,24px)}small{display:block;color:#d6c2bc;margin:6px auto 0;font-size:13px}#hint{font-size:15px;color:#ffdf98}
 @media(max-aspect-ratio:1){figure{height:min(66%,150vw)}header{top:10%}footer{bottom:7%}}
 @media(max-height:540px){header{top:2%}h1{font-size:23px;margin:0}footer{bottom:1%}strong,#hint{display:none}small{margin:0}}
-canvas{transition:opacity .45s}#gl{opacity:0}.ready #gl{opacity:1}.ready canvas:first-child{opacity:0}</style>
+#liquid{height:50%;pointer-events:none}canvas{transition:opacity .45s}#gl{opacity:0}.ready #gl{opacity:1}.ready canvas:first-child{opacity:0}</style>
 <main><section>
-<figure><canvas aria-label="ภาพสมมติของคราบที่ผนังหลอดเลือดและหยดน้ำมัน"></canvas><canvas id="gl" aria-hidden="true"></canvas></figure>
+<figure><canvas aria-label="ภาพสมมติของคราบที่ผนังหลอดเลือดและสายน้ำมันมะกอก"></canvas><canvas id="gl" aria-hidden="true"></canvas><canvas id="liquid" aria-hidden="true"></canvas></figure>
 <header><strong>BETA OIL　 /　 MOTION STUDY</strong><h1>น้ำมันมะกอก</h1><p>ลดไขมันเลว ป้องกันไขมันสะสม</p></header>
-<footer><div id="hint"></div><small>ภาพสมมติและข้อความร่างสำหรับตรวจงาน<br>ไม่ได้แสดงกลไกจริงหรือยืนยันผลการรักษา</small></footer>
+<footer><div id="hint"></div><small>ภาพสมมติสำหรับตรวจงานออกแบบ<br>ไม่ได้แสดงกลไกจริงหรือยืนยันผลการรักษา</small></footer>
 </section></main>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.2/build/three.module.js","three/":"https://cdn.jsdelivr.net/npm/three@0.183.2/"}}
