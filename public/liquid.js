@@ -9,7 +9,7 @@ const lobe = x => 1/(1+x*x);
 export function createLiquid(canvas, still) {
     const ctx = canvas.getContext('2d');
     let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0, current=2.7;
-    let quality=1, slow=0, profile, lastScale;
+    let quality=1, slow=0, profile, lastScale, clock=0, surfaceY, ceiling, floor;
     // Fixed channel coordinates prevent the highlights from sliding backward
     // as the deposits subside. Integrate the local area along the vessel.
     function channel(w,scale,sites){
@@ -35,6 +35,7 @@ export function createLiquid(canvas, still) {
         // Travel continues between wheel events. Let the current build and
         // coast while keeping both ends tied to the scroll milestones.
         if(!still){
+            clock+=dt;
             current+=(2.7+strain*16-current)*(1-exp(-dt*4));
             drift+=dt*current;
         }
@@ -62,6 +63,9 @@ export function createLiquid(canvas, still) {
             coverage=new Uint8ClampedArray(w*h);
             offsets=new Float32Array(w);
             roughness=new Float32Array(w);
+            surfaceY=new Float32Array(w);
+            floor=new Float32Array(w);
+            ceiling=new Float32Array(w);
             if(source){
                 lens=document.createElement('canvas');
                 snapshot=document.createElement('canvas');
@@ -79,14 +83,19 @@ export function createLiquid(canvas, still) {
         const phase=front*9+drift;
         const radius=h*halfHeight*2;
         const aspect=canvas.clientHeight*w/(canvas.clientWidth*h);
-        const start=max(0,Math.floor(tail*w)), end=min(w,Math.ceil(front*w));
+        // The lower wetting front runs ahead, then the upper part catches up.
+        const headLength=.21+.045*sin(drift*1.52)+.26*strain;
+        const rearLength=.26+.035*sin(drift*1.24)+.18*strain;
+        const head=front+headLength*ease(clamp((front-.71)/.34));
+        const rearEdge=tail-(rearLength-.15)*(1-ease(drain));
+        const start=max(0,Math.floor(rearEdge*w)), end=min(w,Math.ceil(head*w));
         if(!profile || profile.flow.length!==w || lastScale!==scale){
             profile=channel(w,scale,sites);
             lastScale=scale;
         }
         const reach=Math.round(w*.135);
         const pulse=1.72*phase;
-        for(let i=0;i<end;i++){
+        for(let i=start;i<end;i++){
             const x=(i+.5)/w, u=(x-.5)/scale;
             const top=h*.5-radius*(1-smoothBulge(u,1,1,sites));
             const bottom=h*.5+radius*(1-smoothBulge(u,-1,1,sites));
@@ -96,29 +105,28 @@ export function createLiquid(canvas, still) {
             const pool=max(0,profile.throat[min(w-1,i+reach)]-pinch);
             const release=max(0,profile.throat[max(0,i-reach)]-pinch);
             const surge=sin(travel*1.9-pulse);
-            if(x<=tail||x>=front) continue;
+            ceiling[i]=top;
+            floor[i]=bottom;
+            surfaceY[i]=bottom;
+            if(x<=rearEdge||x>=head) continue;
             const a=travel-phase, b=1.58*travel-1.34*phase;
             // These crests follow the faster core, overtaking the outer film.
             const core=travel*1.26-phase*1.63;
             const swell=sin(core+.52*sin(b-.8));
             const shoulder=sin(.79*travel-.63*phase+1.3);
             const roll=sin(a+.64*sin(b)), eddy=sin(1.82*b+.67*roll);
-            // One continuous rear surface. The thinner end drifts sideways
-            // and rounds off before the wider body follows it through the gap.
-            const rear=clamp((x-tail)/(.155+.22*strain+.014*shoulder));
-            const wake=1-ease(rear);
-            const tip=clamp(rear/.15);
-            const taper=sqrt(rear*(2-rear))*(.80+.20*ease(tip));
-            const sway=.32*shoulder+.13*roll;
-            const curl=.24*sin(b-.7)+.09*eddy;
-            const lead=(front-x)/min(.145,max(.04,gap*aspect/w*(1.2+.29*shoulder)));
-            const nose=max(0,1-lead);
-            const bend=(.135*roll+.053*eddy+.065*shoulder+wake*sway-curl*nose*nose);
-            // Limit the rounded menisci to the two ends. In between,
-            // both boundaries follow the vessel while the interior rolls.
-            const fill=taper*sqrt(1-nose*nose);
-            const center=(top+bottom)*.5+gap*(1-fill)*(bend+release*.12*surge);
+            // Drain from above, preserving a shallow film on the lower wall.
+            // Surface waves steepen near the leading edge and relax in its wake.
+            const lead=clamp((head-x)/headLength);
+            const rear=clamp((x-rearEdge)/rearLength);
+            const lip=.22*sqrt(1-(1-clamp(lead*10))**2);
+            const crest=.78*ease(clamp(lead+.12*sin(phase*1.64+lead*5)*lead*(1-lead)*4));
+            const film=.086*sqrt(1-(1-clamp(rear*9))**2)+.914*ease(rear*(.44+.56*rear));
+            const partial=(lip+crest)*film;
+            const fill=clamp(partial+partial*(1-partial)*(.24*surge+.19*roll+.12*eddy));
             const extent=max(0,gap-.45)*fill;
+            const center=bottom-.45-extent;
+            surfaceY[i]=center-extent;
             const compression=pool*.10-pinch*.12+release*.08;
             if(extent<=0) continue;
             const twist=.31*sin(a+1)+.12*sin(1.8*b)+pinch*.21*surge;
@@ -141,6 +149,40 @@ export function createLiquid(canvas, still) {
                 const fold=lobe((q-.33*swell)*3.8);
                 const ripple=lobe((y+.44+.26*eddy+.11*roll)*5);
                 field[j*w+i]=extent*sqrt(depth)*(amplitude+.16*fold-.09*ripple+.14*q*eddy);
+            }
+        }
+        // Lift small lobes from the free surface. A ballistic arc returns
+        // each lobe to the local film. Merge depths before computing normals.
+        if(!still){
+            for(let n=0;n<8;n++){
+                const leading=n<4;
+                const t=(clock*(.78+.052*n)+n*.37)%1;
+                const flight=t/.68;
+                if(flight>=1) continue;
+                const zone=leading?headLength:rearLength;
+                const x=leading ? head-zone*(.46-.30*flight+.045*sin(n*8))
+                    : rearEdge+zone*(.2+.37*flight+.07*sin(n*8));
+                const k=Math.floor(x*w);
+                if(k<start || k>=end) continue;
+                const room=surfaceY[k]-ceiling[k];
+                const lift=4*flight*(1-flight);
+                const r=min(radius*(.045+.042*(.5+.5*sin(5*n+1))),room*.13);
+                if(r<.6) continue;
+                const cy=surfaceY[k]+r*1.2-lift*(min(radius*(.34+.12*sin(n*3)),room*.69)+r);
+                const rx=r*aspect*(1.38-.43*lift);
+                const ry=r*(.85+.29*lift);
+                for(let i=max(start,Math.floor(x*w-rx-1));i<min(end,x*w+rx+1);i++){
+                    const dx=(i+.5-x*w)/rx;
+                    for(let j=max(1,Math.ceil(ceiling[i]),Math.floor(cy-ry-1));j<min(h-1,floor[i]-.5,cy+ry+1);j++){
+                        const dy=(j+.5-cy)/ry;
+                        const d=1-dx*dx-dy*dy;
+                        if(d<=0) continue;
+                        const p=j*w+i;
+                        const drop=r*sqrt(d);
+                        field[p]=max(field[p],drop);
+                        coverage[p]=max(coverage[p],255*clamp(d*r*.62));
+                    }
+                }
             }
         }
         for(let j=1;j<h-1;j++){
