@@ -1,3 +1,4 @@
+import { createOptics } from './optics.js';
 import { smoothBulge, ease } from './bloodPlaque.js';
 
 const {sin, sqrt, abs, min, max, exp} = Math;
@@ -8,6 +9,7 @@ const lobe = x => 1/(1+x*x);
 // also drive the displacement of the cells visible through the liquid.
 export function createLiquid(canvas, still) {
     const ctx = canvas.getContext('2d');
+    let optics,energy=0;
     let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0, current=2.7;
     let quality=1, slow=0, profile, lastScale, clock=0, surfaceY, ceiling, floor;
     // Fixed channel coordinates prevent the highlights from sliding backward
@@ -36,6 +38,8 @@ export function createLiquid(canvas, still) {
         // coast while keeping both ends tied to the scroll milestones.
         if(!still){
             clock+=dt;
+            const drive=clamp(abs(strain)*11);
+            energy+=(drive-energy)*(1-exp(-dt*(drive>energy?12:3.5)));
             current+=(2.7+strain*16-current)*(1-exp(-dt*4));
             drift+=dt*current;
         }
@@ -60,7 +64,7 @@ export function createLiquid(canvas, still) {
             canvas.height=h;
             pixels=ctx.createImageData(w,h);
             field=new Float32Array(w*h);
-            coverage=new Uint8ClampedArray(w*h);
+            coverage=new Uint8Array(w*h);
             offsets=new Float32Array(w);
             roughness=new Float32Array(w);
             surfaceY=new Float32Array(w);
@@ -79,6 +83,7 @@ export function createLiquid(canvas, still) {
         const data=pixels.data;
         data.fill(0);
         field.fill(0);
+        coverage.fill(0);
 
         const phase=front*9+drift;
         const radius=h*halfHeight*2;
@@ -121,7 +126,9 @@ export function createLiquid(canvas, still) {
             const rear=clamp((x-rearEdge)/rearLength);
             const lip=.22*sqrt(1-(1-clamp(lead*10))**2);
             const crest=.78*ease(clamp(lead+.12*sin(phase*1.64+lead*5)*lead*(1-lead)*4));
-            const film=.086*sqrt(1-(1-clamp(rear*9))**2)+.914*ease(rear*(.44+.56*rear));
+            const wet=.105*sqrt(1-(1-clamp(rear*7))**2);
+            const slip=.09*sin(phase*.92-rear*6)+.046*eddy;
+            const film=wet+.895*ease(clamp(rear+4*rear*(1-rear)*slip));
             const partial=(lip+crest)*film;
             const fill=clamp(partial+partial*(1-partial)*(.24*surge+.19*roll+.12*eddy));
             const extent=max(0,gap-.45)*fill;
@@ -129,7 +136,7 @@ export function createLiquid(canvas, still) {
             surfaceY[i]=center-extent;
             const compression=pool*.10-pinch*.12+release*.08;
             if(extent<=0) continue;
-            const twist=.31*sin(a+1)+.12*sin(1.8*b)+pinch*.21*surge;
+            const twist=.24*sin(a+1)+.09*sin(1.8*b)+pinch*.16*surge;
             const amplitude=.80+.13*roll+.075*sin(2.1*b)+compression*surge;
             offsets[i]=gap*(.17*roll+.10*swell);
             // Fractional coverage keeps the outline smooth even when the
@@ -148,16 +155,16 @@ export function createLiquid(canvas, still) {
                 const q=y+(twist+.18*shoulder)*(1-y*y);
                 const fold=lobe((q-.33*swell)*3.8);
                 const ripple=lobe((y+.44+.26*eddy+.11*roll)*5);
-                field[j*w+i]=extent*sqrt(depth)*(amplitude+.16*fold-.09*ripple+.14*q*eddy);
+                field[j*w+i]=extent*sqrt(depth)*(amplitude+.12*fold-.063*ripple+.11*q*eddy);
             }
         }
         // Lift small lobes from the free surface. A ballistic arc returns
         // each lobe to the local film. Merge depths before computing normals.
-        if(!still){
-            for(let n=0;n<8;n++){
-                const leading=n<4;
+        if(!still && energy>.04){
+            for(let n=0;n<4;n++){
+                const leading=n<2;
                 const t=(clock*(.78+.052*n)+n*.37)%1;
-                const flight=t/.68;
+                const flight=t/.48;
                 if(flight>=1) continue;
                 const zone=leading?headLength:rearLength;
                 const x=leading ? head-zone*(.46-.30*flight+.045*sin(n*8))
@@ -166,9 +173,9 @@ export function createLiquid(canvas, still) {
                 if(k<start || k>=end) continue;
                 const room=surfaceY[k]-ceiling[k];
                 const lift=4*flight*(1-flight);
-                const r=min(radius*(.045+.042*(.5+.5*sin(5*n+1))),room*.13);
+                const r=min(radius*(.039+.032*(.5+.5*sin(5*n+1))),room*.13)*sqrt(energy);
                 if(r<.6) continue;
-                const cy=surfaceY[k]+r*1.2-lift*(min(radius*(.34+.12*sin(n*3)),room*.69)+r);
+                const cy=surfaceY[k]+r*1.2-lift*(min(radius*(.24+.12*sin(n*3))*energy,room*.69)+r);
                 const rx=r*aspect*(1.38-.43*lift);
                 const ry=r*(.85+.29*lift);
                 for(let i=max(start,Math.floor(x*w-rx-1));i<min(end,x*w+rx+1);i++){
@@ -179,10 +186,24 @@ export function createLiquid(canvas, still) {
                         if(d<=0) continue;
                         const p=j*w+i;
                         const drop=r*sqrt(d);
-                        field[p]=max(field[p],drop);
+                        const blend=max(0,r*.59-abs(field[p]-drop));
+                        field[p]=max(field[p],drop)+blend*blend/(2.36*r);
                         coverage[p]=max(coverage[p],255*clamp(d*r*.62));
                     }
                 }
+            }
+        }
+        if(source && source.width && source.height && optics!==null){
+            try{
+                if(optics===undefined) optics=createOptics();
+                if(optics && optics(ctx,source,w,h,aspect,field,coverage)){
+                    budget(started);
+                    return;
+                }
+                optics=null;
+            }catch(error){
+                optics=null;
+                console.warn('Using Canvas oil shading',error);
             }
         }
         for(let j=1;j<h-1;j++){
@@ -200,12 +221,12 @@ export function createLiquid(canvas, still) {
                 const fill=lobe((ry-.62+.29*rx)*9*focus)*lobe((rx-.35)*2);
                 const glint=lobe((rx-.54)*9)*lobe((ry+.42)*8);
                 const surface=clamp(z*.32);
-                const light=(key*1.08+fill*.59+glint)*surface*(.42+.58*focus)+rim*.38;
+                const light=(key*.71+fill*.32+glint*.78)*surface*(.42+.58*focus)+rim*.45;
                 const amber=clamp(.26+.49*nz+.21*ry-.18*nx+.19*lobe((ry+rx)*3));
                 const k=p*4;
                 data[k]=182+104*amber+125*light;
-                data[k+1]=68+166*amber+146*light;
-                data[k+2]=4+11*amber+230*light*light;
+                data[k+1]=112+119*amber+143*light;
+                data[k+2]=10+15*amber+215*light;
                 data[k+3]=coverage[p]*clamp(.17+.46*amber+.74*light+.41*rim);
             }
         }
@@ -227,9 +248,12 @@ export function createLiquid(canvas, still) {
             ctx.globalAlpha=1;
             ctx.globalCompositeOperation='source-over';
         }
+        budget(started);
+    };
+    function budget(started){
         if(!still&&quality>.65){
             slow=max(0,slow+(performance.now()-started>8?1:-1));
             if(slow>=10){quality*=.8;slow=0}
         }
-    };
+    }
 }
