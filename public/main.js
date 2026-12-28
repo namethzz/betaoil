@@ -5,6 +5,8 @@ const $=s=>document.querySelector(s),still=matchMedia('(prefers-reduced-motion: 
 const paintOil=createLiquid($('#liquid'),still);
 const flat=createBloodFlat($('canvas'),{mobile:innerWidth<760,strong:true,still,wallReview:true,paintOil});
 let scene=flat;
+const vessel=$('canvas');
+const frameAt=t=>reviewFrame(t,vessel.clientWidth/Math.max(1,vessel.clientHeight));
 const extent=()=>document.documentElement.scrollHeight-innerHeight;
 let velocity=0,pos=-1,raf=0,lastTime=0;
 function update(now){
@@ -12,7 +14,7 @@ function update(now){
  // Exact critically damped spring. Preserve velocity across wheel ticks.
  const dt=Math.max(0,Math.min(.064,(now-lastTime)/1000));
  lastTime=now;
- const omega=14, decay=Math.exp(-omega*dt);
+ const omega=9.5, decay=Math.exp(-omega*dt);
  const delta=pos-goal, impulse=velocity+omega*delta;
  if(still || pos<0 || (Math.abs(delta)<.0002 && Math.abs(velocity)<.002)){
    pos=goal;
@@ -21,7 +23,7 @@ function update(now){
    pos=goal+(delta+impulse*dt)*decay;
    velocity=(velocity-omega*impulse*dt)*decay;
  }
- const {clear}=reviewFrame(pos);
+ const {clear}=frameAt(pos);
  const hint=pos>.985?'↑ เลื่อนขึ้นเพื่อย้อนดู':'↓ เลื่อนลงเพื่อดูน้ำมันมะกอกไหลผ่าน';
  if($('#hint').textContent!==hint) $('#hint').textContent=hint;
  scene.story({share:1,ring:false,clear,clearH:.2});
@@ -43,7 +45,7 @@ async function enable3D(){
     if(scene!==gl) return;
     gl.stop();
     scene=flat;
-    scene.story({share:1,ring:false,clear:reviewFrame(pos).clear,clearH:.2});
+    scene.story({share:1,ring:false,clear:frameAt(pos).clear,clearH:.2});
     if(!document.hidden) scene.start();
     $('figure').classList.remove('ready');
   };
@@ -52,7 +54,7 @@ async function enable3D(){
     gl=createBloodScene(canvas,{mobile:innerWidth<760,strong:true,still:false,wallReview:true,paintOil});
     await gl.ready;
     if(canvas.getContext('webgl2')?.isContextLost()) return;
-    gl.story({share:1,ring:false,clear:reviewFrame(pos).clear,clearH:.2});
+    gl.story({share:1,ring:false,clear:frameAt(pos).clear,clearH:.2});
     gl.setMode('ldl');
     gl.adopt(flat.state());
     canvas.addEventListener('webglcontextlost',restore);

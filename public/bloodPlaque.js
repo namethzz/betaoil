@@ -50,7 +50,7 @@ export const plaqueSites = (wide)=>[
 export function remaining(x, site) {
     if (site.front === undefined) return 1;
     const distance = site.front - (0.5 + x * (site.viewScale ?? 0.5));
-    return 1 - 0.78 * ease(Math.min(1, Math.max(0, (distance - 0.035) / 0.22)));
+    return 1 - 0.78 * ease(Math.min(1, Math.max(0, (distance - 0.39) / 0.34)));
 }
 const bump = (x, s)=>Math.exp(-(((x - s.x) / s.w) ** 2));
 export function bulge(x, side, pq, sites) {

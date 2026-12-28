@@ -8,16 +8,42 @@ const lobe = x => 1/(1+x*x);
 // also drive the displacement of the cells visible through the liquid.
 export function createLiquid(canvas, still) {
     const ctx = canvas.getContext('2d');
-    let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0;
-    let quality=1, slow=0;
+    let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0, current=2.7;
+    let quality=1, slow=0, profile, lastScale;
+    // Fixed channel coordinates prevent the highlights from sliding backward
+    // as the deposits subside. Integrate the local area along the vessel.
+    function channel(w,scale,sites){
+        const wall=sites.map(s=>({...s,front:undefined}));
+        const flow=new Float32Array(w), throat=new Float32Array(w);
+        let distance=0;
+        for(let i=0;i<w;i++){
+            const u=((i+.5)/w-.5)/scale;
+            const clearance=1-.5*(smoothBulge(u,1,1,wall)+smoothBulge(u,-1,1,wall));
+            const pinch=ease(clamp((.78-clearance)/.45));
+            throat[i]=pinch;
+            distance+=(1-.62*pinch)*16/w;
+            flow[i]=distance;
+        }
+        return {flow,throat};
+    }
     return function paint(ms, front, scale, sites, halfHeight, source) {
         const dt = min(.06,max(0,(ms-(last??ms))/1000));
         last=ms;
         // The trailing film follows the meniscus with a short viscous lag.
-        previous = still ? front : (previous??front) + (front-(previous??front))*(1-exp(-dt*10));
-        const strain=still ? 0 : .07*Math.tanh((front-previous)*9);
-        const tail=front-.88-strain*clamp((1.88-front)*6);
-        if(front<=0 || tail>=1){
+        previous = still ? front : (previous??front) + (front-(previous??front))*(1-exp(-dt*5.6));
+        const strain=still ? 0 : .115*Math.tanh((front-previous)*5);
+        // Travel continues between wheel events. Let the current build and
+        // coast while keeping both ends tied to the scroll milestones.
+        if(!still){
+            current+=(2.7+strain*16-current)*(1-exp(-dt*4));
+            drift+=dt*current;
+        }
+        const free=still ? 0 : ease(clamp(front*4))*ease(clamp((1.88-front)*4));
+        // Hold the inlet open until the advancing front has crossed the viewport.
+        const drain=clamp((front-1.13)/.75);
+        const tail=drain*1.18-.18+free*(.022*sin(drift*.68-1.4)-.64*strain);
+        front+=free*(.021*sin(drift*.68)+.009*sin(drift*1.18+.4));
+        if(front<=0 || tail>=1 || drain===1){
             if(!empty) ctx.clearRect(0,0,canvas.width,canvas.height);
             empty=true;
             return;
@@ -49,38 +75,55 @@ export function createLiquid(canvas, still) {
         const data=pixels.data;
         data.fill(0);
         field.fill(0);
-        if(!still) drift+=dt*(.38+abs(strain)*8);
-        const phase=front*10+drift;
+
+        const phase=front*9+drift;
         const radius=h*halfHeight*2;
         const aspect=canvas.clientHeight*w/(canvas.clientWidth*h);
         const start=max(0,Math.floor(tail*w)), end=min(w,Math.ceil(front*w));
-        let travel=0;
+        if(!profile || profile.flow.length!==w || lastScale!==scale){
+            profile=channel(w,scale,sites);
+            lastScale=scale;
+        }
+        const reach=Math.round(w*.135);
+        const pulse=1.72*phase;
         for(let i=0;i<end;i++){
             const x=(i+.5)/w, u=(x-.5)/scale;
             const top=h*.5-radius*(1-smoothBulge(u,1,1,sites));
             const bottom=h*.5+radius*(1-smoothBulge(u,-1,1,sites));
             const gap=(bottom-top)*.5;
-            travel+=max(.36,gap/radius)*16/w;
+            const travel=profile.flow[i];
+            const pinch=profile.throat[i];
+            const pool=max(0,profile.throat[min(w-1,i+reach)]-pinch);
+            const release=max(0,profile.throat[max(0,i-reach)]-pinch);
+            const surge=sin(travel*1.9-pulse);
             if(x<=tail||x>=front) continue;
-            const a=travel-phase, b=1.73*travel-1.24*phase;
-            const roll=sin(a+.64*sin(b)), eddy=sin(2.3*b+roll);
+            const a=travel-phase, b=1.58*travel-1.34*phase;
+            // These crests follow the faster core, overtaking the outer film.
+            const core=travel*1.26-phase*1.63;
+            const swell=sin(core+.52*sin(b-.8));
+            const shoulder=sin(.79*travel-.63*phase+1.3);
+            const roll=sin(a+.64*sin(b)), eddy=sin(1.82*b+.67*roll);
             // One continuous rear surface. The thinner end drifts sideways
             // and rounds off before the wider body follows it through the gap.
-            const rear=clamp((x-tail)/(.32+.52*strain));
+            const rear=clamp((x-tail)/(.155+.22*strain+.014*shoulder));
             const wake=1-ease(rear);
             const tip=clamp(rear/.15);
-            const taper=(.24+.76*ease(rear))*sqrt(tip*(2-tip));
-            const sway=.23*sin(phase*.71+rear*3.7)+.09*roll;
-            const curl=.18*sin(b-.7)+.11*eddy;
-            const lead=(front-x)/min(.145,max(.04,gap*aspect/w*1.12));
+            const taper=sqrt(rear*(2-rear))*(.80+.20*ease(tip));
+            const sway=.32*shoulder+.13*roll;
+            const curl=.24*sin(b-.7)+.09*eddy;
+            const lead=(front-x)/min(.145,max(.04,gap*aspect/w*(1.2+.29*shoulder)));
             const nose=max(0,1-lead);
-            const center=(top+bottom)*.5+gap*(.083*roll+.035*eddy+wake*sway-curl*nose*nose);
-            const width=gap*(.78+.056*sin(b+.8)+.026*eddy-.55*strain);
-            const extent=min(width*taper*sqrt(1-nose*nose),center-top-.5,bottom-center-.5);
+            const bend=(.135*roll+.053*eddy+.065*shoulder+wake*sway-curl*nose*nose);
+            // Limit the rounded menisci to the two ends. In between,
+            // both boundaries follow the vessel while the interior rolls.
+            const fill=taper*sqrt(1-nose*nose);
+            const center=(top+bottom)*.5+gap*(1-fill)*(bend+release*.12*surge);
+            const extent=max(0,gap-.45)*fill;
+            const compression=pool*.10-pinch*.12+release*.08;
             if(extent<=0) continue;
-            const twist=.21*sin(a+1)+.09*sin(3*b);
-            const amplitude=.86+.10*roll+.043*sin(4*b);
-            offsets[i]=gap*(.12*roll+.055*eddy);
+            const twist=.31*sin(a+1)+.12*sin(1.8*b)+pinch*.21*surge;
+            const amplitude=.80+.13*roll+.075*sin(2.1*b)+compression*surge;
+            offsets[i]=gap*(.17*roll+.10*swell);
             // Fractional coverage keeps the outline smooth even when the
             // shading buffer is scaled down on a slower phone.
             roughness[i]=min(1,.24+extent*.011);
@@ -94,10 +137,10 @@ export function createLiquid(canvas, still) {
                 coverage[j*w+i]=255*ease(clamp(.5+.5*edge/feather));
                 const y=dy/max(extent,1);
                 const depth=max(.0001,1-y*y);
-                const q=y+twist*(1-y*y);
-                const fold=lobe((q-.24*roll)*3.8);
-                const ripple=lobe((y+.48+.18*eddy)*6);
-                field[j*w+i]=extent*sqrt(depth)*(amplitude+.15*fold-.065*ripple+.08*q*eddy);
+                const q=y+(twist+.18*shoulder)*(1-y*y);
+                const fold=lobe((q-.33*swell)*3.8);
+                const ripple=lobe((y+.44+.26*eddy+.11*roll)*5);
+                field[j*w+i]=extent*sqrt(depth)*(amplitude+.16*fold-.09*ripple+.14*q*eddy);
             }
         }
         for(let j=1;j<h-1;j++){
@@ -109,7 +152,7 @@ export function createLiquid(canvas, still) {
                 const nz=1/sqrt(1+dx*dx+dy*dy);
                 const nx=dx*nz, ny=dy*nz;
                 const rx=2*nx*nz, ry=2*ny*nz;
-                const rim=(1-nz)**3;
+                const grazing=1-nz, rim=grazing*grazing*grazing;
                 const focus=roughness[i];
                 const key=lobe((ry+.71+.2*rx)*12*focus)*lobe((rx+.28)*2.8);
                 const fill=lobe((ry-.62+.29*rx)*9*focus)*lobe((rx-.35)*2);
@@ -121,7 +164,7 @@ export function createLiquid(canvas, still) {
                 data[k]=182+104*amber+125*light;
                 data[k+1]=68+166*amber+146*light;
                 data[k+2]=4+11*amber+230*light*light;
-                data[k+3]=coverage[p]*clamp(.23+.52*amber+.65*light+.32*rim);
+                data[k+3]=coverage[p]*clamp(.17+.46*amber+.74*light+.41*rim);
             }
         }
         ctx.putImageData(pixels,0,0);
