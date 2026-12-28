@@ -9,7 +9,7 @@ const lobe = x => 1/(1+x*x);
 // also drive the displacement of the cells visible through the liquid.
 export function createLiquid(canvas, still) {
     const ctx = canvas.getContext('2d');
-    let optics,energy=0;
+    let optics,energy=0,wetEdge;
     let pixels, field, roughness, coverage, offsets, lens, snapshot, empty=true, previous, last, drift=0, current=2.7;
     let quality=1, slow=0, profile, lastScale, clock=0, surfaceY, ceiling, floor;
     // Fixed channel coordinates prevent the highlights from sliding backward
@@ -46,9 +46,13 @@ export function createLiquid(canvas, still) {
         const free=still ? 0 : ease(clamp(front*4))*ease(clamp((1.88-front)*4));
         // Hold the inlet open until the advancing front has crossed the viewport.
         const drain=clamp((front-1.13)/.75);
-        const tail=drain*1.18-.18+free*(.022*sin(drift*.68-1.4)-.64*strain);
+        // The contact line relaxes more slowly than the bulk. Bound its
+        // lag on abrupt jumps and reverse it smoothly when scrolling back.
+        const target=1.43*drain-.43;
+        wetEdge=still ? target : (wetEdge??target)+(target-(wetEdge??target))*(1-exp(-dt*4.6));
+        const lag=.118*Math.tanh((target-wetEdge)*7)*ease(clamp((1-drain)*5));
         front+=free*(.021*sin(drift*.68)+.009*sin(drift*1.18+.4));
-        if(front<=0 || tail>=1 || drain===1){
+        if(front<=0 || drain===1){
             if(!empty) ctx.clearRect(0,0,canvas.width,canvas.height);
             empty=true;
             return;
@@ -90,9 +94,10 @@ export function createLiquid(canvas, still) {
         const aspect=canvas.clientHeight*w/(canvas.clientWidth*h);
         // The lower wetting front runs ahead, then the upper part catches up.
         const headLength=.21+.045*sin(drift*1.52)+.26*strain;
-        const rearLength=.26+.035*sin(drift*1.24)+.18*strain;
+        const rippleTime=drift*.94+drain*3;
+        const rearLength=.405+.023*sin(rippleTime)+.72*lag;
         const head=front+headLength*ease(clamp((front-.71)/.34));
-        const rearEdge=tail-(rearLength-.15)*(1-ease(drain));
+        const rearEdge=target-lag-.023*sin(rippleTime)*ease(clamp((1-drain)*4));
         const start=max(0,Math.floor(rearEdge*w)), end=min(w,Math.ceil(head*w));
         if(!profile || profile.flow.length!==w || lastScale!==scale){
             profile=channel(w,scale,sites);
@@ -126,11 +131,24 @@ export function createLiquid(canvas, still) {
             const rear=clamp((x-rearEdge)/rearLength);
             const lip=.22*sqrt(1-(1-clamp(lead*10))**2);
             const crest=.78*ease(clamp(lead+.12*sin(phase*1.64+lead*5)*lead*(1-lead)*4));
-            const wet=.105*sqrt(1-(1-clamp(rear*7))**2);
-            const slip=.09*sin(phase*.92-rear*6)+.046*eddy;
-            const film=wet+.895*ease(clamp(rear+4*rear*(1-rear)*slip));
+            // A thin wetting film carries a low capillary ridge. Smaller
+            // disturbances overtake it and merge into the main stream.
+            let film=1;
+            if(rear<1){
+                const tip=clamp(rear/.078);
+                const wet=.042*sqrt(tip*(2-tip));
+                const bead=.054*lobe((rear-.074-.023*sin(rippleTime))*20)*ease(tip);
+                const wave=sin(12*rear-rippleTime*1.22+.38*shoulder);
+                const wavelet=sin(21*rear-rippleTime*1.79+.48*wave);
+                const envelope=4*rear*(1-rear);
+                const rise=rear*rear*(2-rear);
+                const cap=ease(clamp((rear-.68)/.32));
+                const ramp=rise+(1-rise)*cap;
+                const wake=ease(clamp(rear/.24))*envelope*(.062*wave+.021*wavelet+.032*roll);
+                film=clamp(wet+bead*(1-rear)+.958*ramp+wake);
+            }
             const partial=(lip+crest)*film;
-            const fill=clamp(partial+partial*(1-partial)*(.24*surge+.19*roll+.12*eddy));
+            const fill=clamp(partial+partial*(1-partial)*(.24*surge+.19*roll+.12*eddy)*(.34+.66*ease(rear)));
             const extent=max(0,gap-.45)*fill;
             const center=bottom-.45-extent;
             surfaceY[i]=center-extent;
@@ -168,7 +186,7 @@ export function createLiquid(canvas, still) {
                 if(flight>=1) continue;
                 const zone=leading?headLength:rearLength;
                 const x=leading ? head-zone*(.46-.30*flight+.045*sin(n*8))
-                    : rearEdge+zone*(.2+.37*flight+.07*sin(n*8));
+                    : rearEdge+zone*(.34+.24*flight+.045*sin(n*8));
                 const k=Math.floor(x*w);
                 if(k<start || k>=end) continue;
                 const room=surfaceY[k]-ceiling[k];
